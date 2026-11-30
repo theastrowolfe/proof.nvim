@@ -1,8 +1,8 @@
-# proof.vim
+# proof.nvim
 
 Word-style grammar underlines for Neovim, powered by Claude Code.
 
-proof.vim sends the buffer you are writing to `claude -p` in the background,
+proof.nvim sends the buffer you are writing to `claude -p` in the background,
 asks for a list of spelling, grammar and phrasing problems, and underlines
 each one in the buffer. Rest the cursor on an underline to see the reason and
 the suggested fix, and press a key to accept it. It is the half of Grammarly
@@ -26,13 +26,13 @@ With a plugin manager, point it at the GitHub path. No `setup()` call is
 needed. For example, with lazy.nvim:
 
 ```lua
-{ 'theastrowolfe/proof.vim' }
+{ 'theastrowolfe/proof.nvim' }
 ```
 
 Or use Neovim's built-in package support:
 
 ```sh
-git clone https://github.com/theastrowolfe/proof.vim ~/.local/share/nvim/site/pack/plugins/start/proof.vim
+git clone https://github.com/theastrowolfe/proof.nvim ~/.local/share/nvim/site/pack/plugins/start/proof.nvim
 ```
 
 The plugin is `plugin/proof.lua` plus the modules in `lua/proof/`, so install
