@@ -1,3 +1,7 @@
+" Neovim has no Vim9 script; it loads plugin/proof.lua instead.
+if !has('vim9script')
+  finish
+endif
 vim9script
 # proof.vim - Word-style grammar underlines for Vim 9, powered by `claude -p`.
 #
