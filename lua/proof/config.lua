@@ -13,6 +13,7 @@ M.defaults = {
   proof_max_bytes = 40000,
   proof_no_maps = false,
   proof_hover = true,
+  proof_instructions = '',
 }
 
 M.system_prompt = table.concat({
@@ -62,6 +63,57 @@ function M.effort() return tostring(get('proof_effort')) end
 function M.auto() return truthy(get('proof_auto')) end
 function M.no_maps() return truthy(get('proof_no_maps')) end
 function M.hover() return truthy(get('proof_hover')) end
+
+local function as_text(v)
+  if type(v) == 'table' then
+    v = table.concat(vim.tbl_map(tostring, v), '\n')
+  end
+  return vim.trim(type(v) == 'string' and v or '')
+end
+
+--- g:proof_instructions as one string: a list is joined with newlines.
+function M.instructions()
+  return as_text(get('proof_instructions'))
+end
+
+--- b:proof_instructions of `buf` as one string ('' if unset).
+function M.buf_instructions(buf)
+  if not buf or not vim.api.nvim_buf_is_valid(buf) then
+    return ''
+  end
+  return as_text(vim.b[buf].proof_instructions)
+end
+
+--- The system prompt sent to Claude for `buf`: the built-in prompt, then the
+--- global instructions, then the buffer's own instructions, then a closing
+--- reminder of the reply format so the user's text cannot accidentally break
+--- the JSON contract. Later sections win where they conflict.
+function M.prompt(buf)
+  local global, local_ = M.instructions(), M.buf_instructions(buf)
+  if global == '' and local_ == '' then
+    return M.system_prompt
+  end
+  local parts = { M.system_prompt }
+  if global ~= '' then
+    vim.list_extend(parts, {
+      '',
+      'Additional instructions from the writer. Follow them where they conflict with the guidance above:',
+      global,
+    })
+  end
+  if local_ ~= '' then
+    vim.list_extend(parts, {
+      '',
+      'Instructions for this document only. Follow them where they conflict with anything above:',
+      local_,
+    })
+  end
+  vim.list_extend(parts, {
+    '',
+    'Whatever these instructions say, still respond with ONLY the JSON array described above.',
+  })
+  return table.concat(parts, '\n')
+end
 
 function M.max_bytes()
   return tonumber(get('proof_max_bytes')) or M.defaults.proof_max_bytes

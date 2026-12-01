@@ -8,6 +8,9 @@
 --   fix()         apply the fix under the cursor (gy)
 --   jump(dir)     next ('f') / previous ('b') suggestion (]g / [g)
 --   wait(ms)      block until the current check finishes (headless tests)
+--   setup(opts)   set options from a table (lazy.nvim `opts`); optional
+--   set_instructions(buf, text)  set or clear (nil/'') b:proof_instructions
+--   edit_instructions(buf)       popup editor for b:proof_instructions
 
 local config = require('proof.config')
 local claude = require('proof.claude')
@@ -114,7 +117,7 @@ function M.run(buf)
   vim.b[buf].proof_done = nil
   seq = seq + 1
   local my_seq = seq
-  local obj, err = claude.start(text .. '\n', function(code, out, stderr, signal)
+  local obj, err = claude.start(buf, text .. '\n', function(code, out, stderr, signal)
     on_done(buf, my_seq, code, out, stderr, signal)
   end)
   if not obj then
@@ -261,6 +264,38 @@ function M.resync(buf)
   end
 end
 
+--- Set (or with nil/'' clear) the instructions for `buf` only, then recheck:
+--- the current underlines came from the old prompt.
+function M.set_instructions(buf, text)
+  buf = (buf == nil or buf == 0) and vim.api.nvim_get_current_buf() or buf
+  if not valid(buf) then
+    return
+  end
+  if type(text) == 'table' then
+    text = table.concat(text, '\n')
+  end
+  text = vim.trim(text or '')
+  if text == config.buf_instructions(buf) then
+    return
+  end
+  vim.b[buf].proof_instructions = text ~= '' and text or nil
+  -- Any check in flight used the old prompt, and the unchanged-buffer skip
+  -- must not stop the recheck.
+  cancel(buf)
+  ticks[buf] = nil
+  local what = text ~= '' and 'instructions set for this buffer' or 'instructions cleared for this buffer'
+  if config.auto() and config.is_prose(vim.bo[buf].filetype) then
+    ui.message(what .. '; rechecking')
+    M.run(buf)
+  else
+    ui.message(what .. '; run :Proof to recheck')
+  end
+end
+
+function M.edit_instructions(buf)
+  require('proof.instructions').open(buf)
+end
+
 function M.toggle_auto()
   vim.g.proof_auto = not config.auto()
   ui.message('automatic checking ' .. (vim.g.proof_auto and 'on' or 'off'))
@@ -291,6 +326,38 @@ end
 
 --- Define ProofError: g:proof_highlight (a :highlight argument string, or a
 --- table for nvim_set_hl) or the default orange undercurl.
+--- Optional: set options from a table instead of g: variables. Each key is
+--- a g:proof_* name without the prefix, e.g. { model = 'haiku',
+--- instructions = 'Use British spelling.' }. lazy.nvim calls this with the
+--- spec's `opts`. Options keep being read from g: at check time, so this
+--- just writes them there.
+function M.setup(opts)
+  opts = opts or {}
+  if type(opts) ~= 'table' then
+    ui.message('setup() expects a table', 'ErrorMsg')
+    return
+  end
+  local known = { highlight = true }
+  for k in pairs(config.defaults) do
+    known[k:gsub('^proof_', '')] = true
+  end
+  local unknown = {}
+  for k, v in pairs(opts) do
+    if known[k] then
+      vim.g['proof_' .. k] = v
+    else
+      table.insert(unknown, tostring(k))
+    end
+  end
+  if #unknown > 0 then
+    table.sort(unknown)
+    ui.message('unknown setup() option(s): ' .. table.concat(unknown, ', '), 'WarningMsg')
+  end
+  if opts.highlight ~= nil then
+    M.set_highlight()
+  end
+end
+
 function M.set_highlight()
   local spec = vim.g.proof_highlight
   if type(spec) == 'table' then

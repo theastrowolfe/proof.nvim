@@ -6,6 +6,8 @@
 -- Commands: :Proof        check the current buffer now
 --           :ProofClear   remove the underlines
 --           :ProofAuto    toggle automatic checking (on idle and on save)
+--           :ProofInstructions [text]  edit (or set) instructions for this
+--                         buffer only; with ! clear them
 --
 -- Keys (normal mode, in prose buffers - see g:proof_filetypes):
 --           ]g / [g       jump to the next / previous suggestion
@@ -40,6 +42,16 @@ vim.api.nvim_create_user_command('ProofClear', function() proof.clear(0) end,
   { desc = 'proof: remove the underlines' })
 vim.api.nvim_create_user_command('ProofAuto', function() proof.toggle_auto() end,
   { desc = 'proof: toggle automatic checking' })
+
+vim.api.nvim_create_user_command('ProofInstructions', function(o)
+  if o.bang then
+    proof.set_instructions(0, nil)
+  elseif o.args ~= '' then
+    proof.set_instructions(0, o.args)
+  else
+    proof.edit_instructions(0)
+  end
+end, { nargs = '*', bang = true, desc = 'proof: edit (or set, or ! clear) instructions for this buffer' })
 
 local group = vim.api.nvim_create_augroup('proof', { clear = true })
 

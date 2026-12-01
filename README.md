@@ -58,6 +58,7 @@ Resting the cursor on an underline pops the suggestion up automatically.
 | `:Proof` | check the current buffer now, whatever its filetype |
 | `:ProofClear` | remove the underlines |
 | `:ProofAuto` | toggle automatic checking on idle and on save |
+| `:ProofInstructions` | edit extra instructions for this buffer only (see below) |
 
 Each automatic check is one call to Claude, so one call per pause after
 editing. If you would rather control when that happens, set
@@ -83,10 +84,90 @@ vim.g.proof_filetypes = { 'markdown', 'text', 'tex', 'plaintex', 'mail',
 vim.g.proof_max_bytes = 40000     -- refuse to check buffers larger than this
 vim.g.proof_no_maps = false       -- true: define no key mappings
 vim.g.proof_hover = true          -- false: popup only on gh, not on CursorHold
+vim.g.proof_instructions = ''     -- extra guidance appended to the prompt
 ```
 
 They are ordinary global variables, so `let g:proof_model = 'haiku'` in
 `init.vim` works too.
+
+### Setting options from your plugin spec
+
+Instead of global variables you can pass the same options, without the
+`proof_` prefix, to `setup()`. lazy.nvim calls it for you with the spec's
+`opts`:
+
+```lua
+{
+  'theastrowolfe/proof.nvim',
+  opts = {
+    model = 'haiku',
+    instructions = 'Use British English spelling. Do not flag the passive voice.',
+  },
+}
+```
+
+`setup()` only writes the matching `vim.g.proof_*` variables, so the two
+styles mix freely, and an unknown key gets a warning. It is optional:
+without `opts` the plugin works as before.
+
+### Extra instructions
+
+`instructions` (`vim.g.proof_instructions`) adds your own guidance to the
+built-in system prompt. Use it for house style, a dialect, or words to
+leave alone:
+
+```lua
+vim.g.proof_instructions = {
+  'Use British English spelling.',
+  'Allow sentence fragments in bullet lists.',
+  'Never flag these product names: Kubernetes, Grafana, proof.nvim.',
+}
+```
+
+It may be a string or a list of strings (joined with newlines). Your text
+goes *after* the built-in prompt, and the prompt tells Claude to follow it
+where the two conflict. A final line then repeats the reply-format rule, so
+a stray instruction cannot break the JSON that proof.nvim parses. You
+refine the copy editor; you do not replace it. As with the other options,
+a change takes effect on the next check.
+
+### Instructions for one buffer
+
+`:ProofInstructions` opens a popup to edit instructions for the current
+buffer only, such as "This is a cover letter; keep the tone formal". The
+global instructions are shown at the top, read-only, for reference.
+
+| In the popup | Action |
+|--------------|--------|
+| `:w` | save (the popup stays open) |
+| `<CR>` | save and close |
+| `q` / `<Esc>` | close |
+
+If there are unsaved edits when you close the popup or move to another
+window, you are asked to Save, Discard or Cancel. Cancel keeps the popup
+open (or takes you back to it). Once saved, it closes without asking.
+
+`:ProofInstructions {text}` sets them without the popup, and
+`:ProofInstructions!` clears them, as does saving an empty popup.
+
+They go into the prompt *after* the global instructions, so where the two
+conflict the buffer's own win. Saving cancels any check in progress and,
+with automatic checking on, starts a fresh one, because the current
+underlines came from the old prompt. Nothing is saved to disk: the
+instructions last as long as the buffer.
+
+They are stored in `b:proof_instructions` (a string or a list of strings),
+so you can also set them from an autocmd, for example for every Git commit
+message:
+
+```lua
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'gitcommit',
+  callback = function(ev)
+    vim.b[ev.buf].proof_instructions = 'Imperative mood. Subject line under 50 characters.'
+  end,
+})
+```
 
 With `vim.g.proof_no_maps = true`, map the functions yourself:
 

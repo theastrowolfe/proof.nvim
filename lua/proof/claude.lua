@@ -4,20 +4,21 @@ local config = require('proof.config')
 
 local M = {}
 
---- The command line, matching the Vim plugin.
-function M.command()
+--- The command line, matching the Vim plugin. `buf` selects the buffer whose
+--- b:proof_instructions go into the system prompt.
+function M.command(buf)
   return {
     'claude', '-p', '--no-session-persistence', '--tools', '',
     '--model', config.model(), '--effort', config.effort(),
-    '--output-format', 'text', '--system-prompt', config.system_prompt,
+    '--output-format', 'text', '--system-prompt', config.prompt(buf),
   }
 end
 
---- Start a check. `on_done(code, stdout, stderr)` is called on the main loop
+--- Start a check of `text` from buffer `buf`. `on_done(code, stdout, stderr)` is called on the main loop
 --- (not in a fast context). Returns the vim.SystemObj, or nil and an error
 --- message if the process could not be started (e.g. claude not on $PATH).
-function M.start(text, on_done)
-  local ok, obj = pcall(vim.system, M.command(), { stdin = text, text = true }, function(res)
+function M.start(buf, text, on_done)
+  local ok, obj = pcall(vim.system, M.command(buf), { stdin = text, text = true }, function(res)
     vim.schedule(function()
       on_done(res.code, res.stdout or '', res.stderr or '', res.signal)
     end)
