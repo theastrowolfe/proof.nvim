@@ -217,7 +217,7 @@ such as an LSP hover or `vim.diagnostic.open_float()`.
 
 ## Pairing with the built-in spell checker
 
-proof.vim is for grammar and phrasing. For instant spelling on every
+proof.nvim is for grammar and phrasing. For instant spelling on every
 keystroke, use Neovim's built-in checker alongside it:
 
 ```lua
@@ -227,7 +227,7 @@ vim.opt.spelllang = 'en_gb'
 
 Neovim's default colour scheme already undercurls spelling mistakes. With
 another scheme, redefine the four spell groups to get coloured underlines
-that match proof.vim:
+that match proof.nvim:
 
 ```lua
 vim.api.nvim_set_hl(0, 'SpellBad',   { undercurl = true, sp = 'Red' })
